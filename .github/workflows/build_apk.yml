@@ -1,0 +1,61 @@
+name: Build EthioStudy Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout your source files
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Bootstrap matching Expo project & install dependencies
+        run: |
+          npx --yes create-expo-app@latest build_app --template blank-typescript --yes
+          cp -f app.json build_app/app.json
+          cp -f App.tsx build_app/App.tsx
+          mkdir -p build_app/src
+          cp -f src/models.ts build_app/src/models.ts
+          cd build_app
+          npx expo install expo-file-system expo-device expo-document-picker expo-secure-store expo-clipboard react-native-webview
+          npm install llama.rn
+
+      - name: Prebuild native Android project
+        env:
+          CI: "1"
+        run: |
+          cd build_app
+          npx expo prebuild --platform android --no-install
+          echo "-keep class com.rnllama.** { *; }" >> android/app/proguard-rules.pro
+          chmod +x android/gradlew
+
+      - name: Build Android APK (assembleRelease)
+        run: |
+          cd build_app/android
+          ./gradlew assembleRelease
+
+      - name: Rename & Upload downloadable APK
+        run: |
+          mkdir -p out_apk
+          cp build_app/android/app/build/outputs/apk/release/app-release.apk out_apk/EthioStudy.apk
+        
+      - name: Upload EthioStudy.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EthioStudy-Android-APK
+          path: out_apk/EthioStudy.apk
