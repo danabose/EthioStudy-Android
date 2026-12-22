@@ -22,7 +22,6 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: "gradle"
 
       - name: Bootstrap matching Expo project & install dependencies
         run: |
