@@ -21,7 +21,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import { WebView } from "react-native-webview";
 import { initLlama, LlamaContext } from "llama.rn";
-import { checkRamSafety, LANGUAGES, MODEL_REGISTRY, ModelSpec, THEMES } from "./src/models";
+import { checkRamSafety, LANGUAGES, MODEL_REGISTRY, ModelSpec, ThemePalette, THEMES } from "./src/models";
 
 interface SourceDoc {
   id: string;
@@ -46,7 +46,9 @@ interface NoteItem {
   isVisual?: boolean;
 }
 
-const MODELS_DIR = (FileSystem.documentDirectory || "") + "models/";
+const DATA_DIR = FileSystem.documentDirectory || "";
+const MODELS_DIR = DATA_DIR + "models/";
+const STORE_FILE = DATA_DIR + "ethiostudy_data.json";
 
 function tokenize(s: string): string[] {
   return (s.toLowerCase().match(/[\w\u1200-\u137F]+/g) || []).filter((w) => w.length > 1);
@@ -74,12 +76,55 @@ function searchSources(query: string, sources: SourceDoc[]): { title: string; sn
 }
 
 function extractHtmlDoc(raw: string, title: string): string | null {
-  const m = raw.match(/(<!doctype\s+html[\s\S]*?<\/html>|<html[\s\S]*?<\/html>)/i);
+  const clean = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const m = clean.match(/(<!doctype\s+html[\s\S]*?<\/html>|<html[\s\S]*?<\/html>)/i);
   if (m) return m[1];
-  if (/<(svg|canvas|div)/i.test(raw)) {
-    return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0;padding:12px;font-family:sans-serif;background:#0f172a;color:#f8fafc;}</style><title>${title}</title></head><body>${raw}</body></html>`;
+  if (/<(svg|canvas|div)/i.test(clean)) {
+    return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0;padding:12px;font-family:sans-serif;background:#0f172a;color:#f8fafc;}</style><title>${title}</title></head><body>${clean}</body></html>`;
   }
   return null;
+}
+
+function InlineStyled({ text, theme, baseSize = 14 }: { text: string; theme: ThemePalette; baseSize?: number }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]*p\.\d+[^\]]*\])/gi);
+  return (
+    <Text selectable style={{ color: theme.ink, fontSize: baseSize, lineHeight: baseSize * 1.48 }}>
+      {parts.map((p, i) => {
+        if (p.startsWith("**") && p.endsWith("**")) return <Text key={i} style={{ fontWeight: "800", color: theme.accent }}>{p.slice(2, -2)}</Text>;
+        if (p.startsWith("`") && p.endsWith("`")) return <Text key={i} style={{ fontFamily: Platform.OS === "ios" ? "Courier" : "monospace", backgroundColor: theme.surface, color: theme.accent, fontSize: baseSize - 1 }}> {p.slice(1, -1)} </Text>;
+        if (/^\[[^\]]*p\.\d+[^\]]*\]$/i.test(p)) return <Text key={i} style={{ color: theme.accent, fontWeight: "800", backgroundColor: theme.surface, fontSize: baseSize - 1.5 }}> {p} </Text>;
+        return <Text key={i}>{p}</Text>;
+      })}
+    </Text>
+  );
+}
+
+function FormattedText({ text, theme }: { text: string; theme: ThemePalette }) {
+  const [showThink, setShowThink] = useState(false);
+  let body = text || "", think = "";
+  const tm = body.match(/<think>([\s\S]*?)<\/think>/i);
+  if (tm) { think = tm[1].trim(); body = body.replace(tm[0], "").trim(); }
+  else if (/<think>/i.test(body)) { const sp = body.split(/<think>/i); think = sp[1].trim(); body = sp[0].trim(); }
+  return (
+    <View>
+      {!!think && (
+        <TouchableOpacity onPress={() => setShowThink((v) => !v)} style={{ borderWidth: 1, borderColor: "#a855f7", borderRadius: 8, padding: 7, marginBottom: 7, backgroundColor: theme.surface }}>
+          <Text style={{ color: "#7c3aed", fontWeight: "800", fontSize: 12 }}>{showThink ? "▼ Thinking Process" : "▶ Thinking Process"}</Text>
+          {showThink && <Text selectable style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>{think}</Text>}
+        </TouchableOpacity>
+      )}
+      {body.split(/\r?\n/).map((raw, idx) => {
+        const line = raw.trimEnd();
+        if (!line.trim()) return <View key={idx} style={{ height: 5 }} />;
+        const hm = line.match(/^(#{2,4})\s+(.+)$/);
+        if (hm) return <View key={idx} style={{ borderBottomWidth: 1, borderBottomColor: theme.border, marginTop: idx ? 8 : 0, marginBottom: 4, paddingBottom: 2 }}><Text selectable style={{ color: theme.accent, fontWeight: "800", fontSize: hm[1].length === 2 ? 16 : 14.8 }}>{hm[2].replace(/\*/g, "")}</Text></View>;
+        if (/^>\s*/.test(line)) return <View key={idx} style={{ borderLeftWidth: 3, borderLeftColor: theme.accent, backgroundColor: theme.surface, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, marginVertical: 4 }}><InlineStyled text={line.replace(/^>\s*/, "")} theme={theme} baseSize={12.8} /></View>;
+        const bl = line.match(/^\s*([-*•]|\d+\.)\s+(.+)$/);
+        if (bl) return <View key={idx} style={{ flexDirection: "row", marginVertical: 2, paddingLeft: 4 }}><Text style={{ color: theme.accent, fontWeight: "800", marginRight: 6, minWidth: 16 }}>{bl[1].endsWith(".") ? bl[1] : "•"}</Text><View style={{ flex: 1 }}><InlineStyled text={bl[2]} theme={theme} /></View></View>;
+        return <View key={idx} style={{ marginVertical: 1.5 }}><InlineStyled text={line} theme={theme} /></View>;
+      })}
+    </View>
+  );
 }
 
 function evalSci(raw: string, deg: boolean): string {
@@ -151,11 +196,12 @@ export default function App() {
   const scrollRef = useRef<ScrollView | null>(null);
 
   const [sources, setSources] = useState<SourceDoc[]>([]);
+  const [loadedStore, setLoadedStore] = useState(false);
   const [messages, setMessages] = useState<ChatItem[]>([
     {
       id: "welcome",
       role: "ai",
-      text: "Selam! Welcome to **EthioStudy NotebookLM Mobile**.\n- Open **Sources** to add notes or download a cached Hakim model.\n- Switch to **Online** (auto-dark mode) anytime with your Gemini/OpenAI key.\n- Open **Studio** for quizzes, guides, and the Scientific Calculator.",
+      text: "### Welcome to EthioStudy Pro!\n- **Rich Formatting:** Styled headings, bold terms, lists & inline code.\n- **Offline Hakim Models:** Download a model in **Sources** for on-device study help.\n- **Saved Permanently:** Notes, study files, theme & language survive app restarts!",
     },
   ]);
   const [input, setInput] = useState("");
@@ -182,12 +228,30 @@ export default function App() {
       const o = await SecureStore.getItemAsync("openai_api_key").catch(() => null);
       if (g) setGeminiKey(g);
       if (o) setOpenaiKey(o);
+      try {
+        const info = await FileSystem.getInfoAsync(STORE_FILE);
+        if (info.exists) {
+          const p = JSON.parse(await FileSystem.readAsStringAsync(STORE_FILE));
+          if (Array.isArray(p.sources)) setSources(p.sources);
+          if (Array.isArray(p.notes)) setNotes(p.notes);
+          if (p.themeKey && THEMES[p.themeKey]) setThemeKey(p.themeKey);
+          if (p.offlineTheme && THEMES[p.offlineTheme]) setOfflineTheme(p.offlineTheme);
+          if (p.language) setLanguage(p.language);
+          if (p.onlineProvider) setOnlineProvider(p.onlineProvider);
+        }
+      } catch {}
+      setLoadedStore(true);
       await scanCachedModels();
     })();
     return () => {
       llamaRef.current?.release().catch(() => {});
     };
   }, []);
+
+  useEffect(() => {
+    if (!loadedStore) return;
+    FileSystem.writeAsStringAsync(STORE_FILE, JSON.stringify({ sources, notes, themeKey, offlineTheme, language, onlineProvider })).catch(() => {});
+  }, [loadedStore, sources, notes, themeKey, offlineTheme, language, onlineProvider]);
 
   async function scanCachedModels() {
     const map: Record<string, boolean> = {};
@@ -371,13 +435,13 @@ export default function App() {
     const hits = searchSources(q, sources);
     const srcText = hits.map((h) => `[${h.title}]\n${h.snippet}`).join("\n\n");
     const langRule = language.startsWith("Auto")
-      ? "Reply in the same language the student used."
+      ? "Reply in the same language used."
       : `Reply clearly in ${language}.`;
     const isVisual = /\b(visual|chart|diagram|html|infographic)\b/i.test(q);
 
     const sysPrompt = isVisual
-      ? `Generate ONLY a complete self-contained HTML5 document (<!DOCTYPE html>...</html>) with embedded CSS & JS/SVG chart for the topic. No external CDNs. ${langRule}\n${srcText}`
-      : `You are EthioStudy NotebookLM Mobile by Daniel Aschalew (Tanahike School). ${langRule}\nStructure answers cleanly with headings (Overview, Explanation, Key Takeaways). Use the source snippets below when relevant; if not inside them, note it briefly and still give a full explanation.\n\n${srcText}`;
+      ? `Return ONLY a complete self-contained HTML5 document (<!DOCTYPE html>...</html>) with embedded CSS & JS/SVG chart. No external CDNs. ${langRule}\n${srcText}`
+      : `You are EthioStudy Pro by Daniel Aschalew (Tanahike School). ${langRule}\nStructure with ### Overview, ### Detailed Explanation, ### Key Takeaways, **bold terms:**, and lists.\n\n${srcText}`;
 
     try {
       if (runMode === "online") {
@@ -457,7 +521,7 @@ export default function App() {
       {/* HEADER */}
       <View style={[st.header, { backgroundColor: theme.headerBg, borderBottomColor: accent }]}>
         <View style={{ flex: 1 }}>
-          <Text style={[st.brand, { color: theme.headerInk }]}>EthioStudy NotebookLM</Text>
+          <Text style={[st.brand, { color: theme.headerInk }]}>EthioStudy Pro</Text>
           <Text style={{ fontSize: 11, color: "#fde68a", fontWeight: "600" }}>
             {runMode === "online" ? `DARK ONLINE • ${onlineProvider === "gemini" ? geminiModel : openaiModel}` : activeSpec ? `OFFLINE • ${activeSpec.name}` : `OFFLINE READY • ${ramGB} GB RAM`}
           </Text>
@@ -573,9 +637,7 @@ export default function App() {
                       : { backgroundColor: theme.panel, alignSelf: "flex-start", borderColor: theme.border },
                   ]}
                 >
-                  <Text selectable style={{ color: m.role === "user" ? theme.userInk : theme.ink, fontSize: 14, lineHeight: 20 }}>
-                    {m.text || (busy ? "▍" : "")}
-                  </Text>
+                  {m.role === "ai" ? (m.text ? <FormattedText text={m.text} theme={theme} /> : <Text style={{ color: theme.accent }}>▍</Text>) : <Text selectable style={{ color: theme.userInk, fontSize: 14 }}>{m.text}</Text>}
                   {m.visualHtml && (
                     <TouchableOpacity
                       style={[st.smBtn, { backgroundColor: "#7c3aed", marginTop: 8, alignSelf: "flex-start" }]}
