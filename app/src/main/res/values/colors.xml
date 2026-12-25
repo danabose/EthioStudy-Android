@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#f7f0df</color>
+    <color name="crayon_cream_bg">#f7f0df</color>
+    <color name="crayon_card">#fffdf7</color>
+    <color name="crayon_ink">#1e1c1a</color>
+    <color name="crayon_blue">#1d5fe0</color>
+    <color name="ethio_green">#1f9d55</color>
+    <color name="ethio_gold">#e89b12</color>
+    <color name="ethio_red">#d94136</color>
+</resources>

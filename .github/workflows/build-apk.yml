@@ -1,0 +1,115 @@
+name: Build EthioStudy Pro APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Debug & Optional Signed Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Stage Debug APK & compute SHA-256
+        run: |
+          mkdir -p out_apk/debug
+          cp app/build/outputs/apk/debug/app-debug.apk out_apk/debug/EthioStudy-Pro-debug.apk
+          SHA_DEBUG=$(sha256sum out_apk/debug/EthioStudy-Pro-debug.apk | awk '{print $1}')
+          SIZE_DEBUG=$(du -h out_apk/debug/EthioStudy-Pro-debug.apk | awk '{print $1}')
+          {
+            echo "## EthioStudy Pro APK Build Summary"
+            echo ""
+            echo "### Debug APK"
+            echo "- **File:** \`EthioStudy-Pro-debug.apk\`"
+            echo "- **Size:** ${SIZE_DEBUG}"
+            echo "- **Package:** \`et.tanahike.ethiostudy\`"
+            echo "- **Version:** \`1.6.0\` (versionCode \`16\`)"
+            echo "- **SHA-256 (for etyostudyal.ai.studio Verify Download):**"
+            echo "\`\`\`"
+            echo "${SHA_DEBUG}"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EthioStudy-Pro-debug-apk
+          path: out_apk/debug/EthioStudy-Pro-debug.apk
+          if-no-files-found: error
+
+      - name: Check release signing secrets
+        id: signing_check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets detected — building signed release APK."
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets not set — skipping signed release APK."
+          fi
+
+      - name: Decode keystore & build signed Release APK
+        if: steps.signing_check.outputs.has_signing == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          export KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Stage Release APK & append SHA-256 to step summary
+        if: steps.signing_check.outputs.has_signing == 'true'
+        run: |
+          mkdir -p out_apk/release
+          cp app/build/outputs/apk/release/app-release.apk out_apk/release/EthioStudy-Pro-release.apk
+          SHA_REL=$(sha256sum out_apk/release/EthioStudy-Pro-release.apk | awk '{print $1}')
+          SIZE_REL=$(du -h out_apk/release/EthioStudy-Pro-release.apk | awk '{print $1}')
+          {
+            echo ""
+            echo "### Signed Release APK"
+            echo "- **File:** \`EthioStudy-Pro-release.apk\`"
+            echo "- **Size:** ${SIZE_REL}"
+            echo "- **SHA-256 (for etyostudyal.ai.studio Verify Download):**"
+            echo "\`\`\`"
+            echo "${SHA_REL}"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Release APK artifact
+        if: steps.signing_check.outputs.has_signing == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EthioStudy-Pro-release-apk
+          path: out_apk/release/EthioStudy-Pro-release.apk
+          if-no-files-found: error

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="notebooklm">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://appassets.androidplatform.net data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' data: blob: about:;" />
+  <title>EthioStudy Pro — Daniel Aschalew (Tanahike School)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top thin diagonal Ethiopian crayon stripe -->
+  <div class="ethio-stripe" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- HEADER PILL BAR -->
+    <header class="top-bar">
+      <div class="brand-pill">
+        <img src="icon.png" alt="EthioStudy Pro" class="brand-icon" />
+        <span class="status-dot" id="mode-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span class="brand-title">EthioStudy Pro</span>
+          <span class="brand-sub">Daniel Aschalew • Tanahike School</span>
+        </div>
+      </div>
+
+      <div class="header-badges">
+        <button type="button" class="pill-badge pill-agentic" id="agentic-toggle" title="Toggle Agentic Study Helper">
+          Agentic: OFF
+        </button>
+        <button type="button" class="pill-badge pill-green" id="mode-pill" title="Switch Offline / Online mode">
+          OFFLINE: BM25 • Fast
+        </button>
+        <span class="pill-badge pill-gold" id="pages-pill">3 Pages</span>
+        <select id="header-lang-select" class="pill-select" aria-label="Response Language"></select>
+        <button type="button" class="pill-badge pill-cream pill-settings-btn" id="header-settings-btn" aria-label="Open Settings">
+          ⚙ Settings
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE (4-tab phone view, 3-column tablet sketchbook view) -->
+    <main class="workspace" id="workspace">
+
+      <!-- 1. SOURCES PANEL -->
+      <section class="panel panel-sources active" id="panel-sources" aria-label="Sources and AI Engine">
+        <div class="tape tape-left" aria-hidden="true"></div>
+        <div class="tape tape-right" aria-hidden="true"></div>
+        <div class="panel-header">
+          <span class="panel-kicker">1. SOURCES &amp; MODELS</span>
+          <span class="mini-pill" id="ram-badge">RAM: —</span>
+        </div>
+        <div class="panel-scroll">
+          <!-- Offline / Online Switch -->
+          <div class="sketch-card tight">
+            <div class="segmented-row">
+              <button type="button" class="seg-btn active" id="btn-mode-offline">Offline AI</button>
+              <button type="button" class="seg-btn" id="btn-mode-online">Online Cloud AI</button>
+            </div>
+
+            <!-- Language Bridge Status Card (matches purple card in reference) -->
+            <div class="bridge-card" id="lang-bridge-card">
+              <div class="bridge-title">🌐 Language Bridge &amp; Offline Engine</div>
+              <div class="bridge-langs">Amharic • Afaan Oromo • Tigrigna • Somali ↔ EN</div>
+              <div class="bridge-footer">
+                <span class="bridge-status" id="engine-status-text">BM25 On-Device Ready ($0)</span>
+                <button type="button" class="btn-crayon btn-purple btn-xs" id="btn-check-net">Check Net</button>
+              </div>
+            </div>
+
+            <!-- Online Cloud AI quick panel (shown in online mode) -->
+            <div id="online-panel" class="hidden">
+              <div class="sub-label">Cloud AI Provider</div>
+              <div class="segmented-row compact">
+                <button type="button" class="seg-btn sm" id="btn-provider-gemini">Gemini API</button>
+                <button type="button" class="seg-btn sm" id="btn-provider-openai">OpenAI API</button>
+              </div>
+              <div class="online-status-row">
+                <span id="online-key-status" class="muted-small">Checking encrypted keys...</span>
+                <button type="button" class="btn-crayon btn-blue btn-xs" id="btn-open-keys">Manage Keys</button>
+              </div>
+            </div>
+
+            <!-- Local GGUF Hook Slots (modular llama.cpp ready) -->
+            <div id="offline-models-list" class="models-list"></div>
+          </div>
+
+          <!-- Upload PDF / Notes Card -->
+          <div class="sketch-card">
+            <div class="card-title-center">Upload PDF / Notes</div>
+            <div class="muted-small center">PDF (page-by-page), TXT, or Markdown via Android SAF</div>
+            <button type="button" class="btn-crayon btn-green btn-block" id="btn-add-file">
+              + Add Local File
+            </button>
+            <div id="import-progress-box" class="import-progress hidden">
+              <div class="progress-track">
+                <div class="progress-fill" id="import-progress-bar"></div>
+              </div>
+              <div class="muted-small" id="import-progress-text">Preparing...</div>
+            </div>
+          </div>
+
+          <!-- Indexed Books List -->
+          <div class="sketch-card">
+            <div class="card-head-row">
+              <span class="card-title">Indexed Books</span>
+              <span class="mini-pill pill-gold" id="books-count-badge">1</span>
+            </div>
+            <div id="books-list" class="books-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CHAT PANEL -->
+      <section class="panel panel-chat" id="panel-chat" aria-label="Formatted Chat and Agent">
+        <div class="tape tape-center" aria-hidden="true"></div>
+        <div class="panel-header">
+          <span class="panel-kicker">2. FORMATTED CHAT &amp; AGENT</span>
+          <div class="panel-header-actions">
+            <span class="lang-tag" id="chat-lang-tag">AUTO</span>
+            <button type="button" class="btn-crayon btn-cream btn-xs" id="btn-clear-chat">Clear</button>
+          </div>
+        </div>
+
+        <div class="chat-status-strip">
+          <span id="chat-status-label">⚡ Lightning Mode • BM25 + [p.X] Proof</span>
+          <button type="button" class="mini-pill pill-green" id="chat-agentic-badge">Agentic: OFF</button>
+        </div>
+
+        <div class="chat-messages" id="chat-messages"></div>
+
+        <!-- Prompt Chips Bar -->
+        <div class="chips-strip" role="toolbar" aria-label="Quick study actions">
+          <button type="button" class="chip-btn" id="chip-visual">📊 Visual HTML</button>
+          <button type="button" class="chip-btn" id="chip-youtube">▶ Play YouTube</button>
+          <button type="button" class="chip-btn" id="chip-files">📁 Files</button>
+          <button type="button" class="chip-btn" id="chip-amharic">በአማርኛ</button>
+        </div>
+
+        <!-- Chat Input Bar -->
+        <div class="chat-input-bar">
+          <button type="button" class="btn-plus-circle" id="btn-quick-menu" aria-label="Open quick actions">+</button>
+          <input
+            type="text"
+            id="chat-input"
+            class="sketch-input"
+            placeholder="Ask in English, አማርኛ, Afaan Oromo, or ትግርኛ..."
+            autocomplete="off"
+          />
+          <button type="button" class="btn-crayon btn-blue btn-send" id="btn-send">Send</button>
+        </div>
+      </section>
+
+      <!-- 3. STUDIO PANEL -->
+      <section class="panel panel-studio" id="panel-studio" aria-label="Studio and Notes">
+        <div class="tape tape-right" aria-hidden="true"></div>
+        <div class="panel-header">
+          <span class="panel-kicker">3. STUDIO &amp; NOTES</span>
+          <button type="button" class="btn-crayon btn-cream btn-xs" id="btn-export-md">Export .md</button>
+        </div>
+        <div class="panel-scroll">
+          <!-- Studio Generator Controls -->
+          <div class="sketch-card">
+            <input
+              type="text"
+              id="studio-topic"
+              class="sketch-input full"
+              placeholder="Topic (e.g. photosynthesis, Rutherford)"
+            />
+            <div class="studio-grid">
+              <button type="button" class="btn-crayon btn-gold" id="btn-studio-quiz">📝 Quiz</button>
+              <button type="button" class="btn-crayon btn-purple" id="btn-studio-visual">📊 Visual</button>
+              <button type="button" class="btn-crayon btn-green" id="btn-studio-guide">📘 Guide</button>
+              <button type="button" class="btn-crayon btn-cream" id="btn-studio-calc">🧮 Calculator</button>
+            </div>
+          </div>
+
+          <!-- Scientific Calculator -->
+          <div class="sketch-card" id="calc-card">
+            <div class="card-head-row">
+              <span class="card-title">🧮 Scientific Calculator</span>
+              <div class="btn-inline-group">
+                <button type="button" class="btn-crayon btn-cream btn-xs" id="btn-calc-deg">DEG</button>
+                <button type="button" class="btn-crayon btn-gold btn-xs" id="btn-calc-pin">+ Pin</button>
+              </div>
+            </div>
+            <input
+              type="text"
+              id="calc-expr"
+              class="sketch-input full calc-display"
+              placeholder="0"
+              inputmode="none"
+            />
+            <div class="calc-result" id="calc-result"></div>
+            <div class="calc-keys" id="calc-keys"></div>
+          </div>
+
+          <!-- Pinned Notes & Saved Visuals -->
+          <div class="sketch-card">
+            <div class="card-head-row">
+              <span class="card-title">Pinned Notes &amp; Visuals</span>
+              <span class="mini-pill pill-blue" id="notes-count-badge">0</span>
+            </div>
+            <div id="notes-list" class="notes-list"></div>
+          </div>
+
+          <!-- Recent Generated Quizzes -->
+          <div class="sketch-card">
+            <div class="card-head-row">
+              <span class="card-title">Saved Quizzes</span>
+              <span class="mini-pill pill-gold" id="quizzes-count-badge">0</span>
+            </div>
+            <div id="quizzes-list" class="notes-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SETTINGS PANEL -->
+      <section class="panel panel-settings" id="panel-settings" aria-label="Settings">
+        <div class="tape tape-left" aria-hidden="true"></div>
+        <div class="panel-header">
+          <span class="panel-kicker">4. SETTINGS &amp; THEMES</span>
+          <button type="button" class="btn-crayon btn-cream btn-xs hidden" id="btn-close-settings-overlay">Done</button>
+        </div>
+        <div class="panel-scroll">
+          <!-- Themes -->
+          <div class="sketch-card">
+            <div class="card-title">Theme Style (8 Themes)</div>
+            <div class="themes-grid" id="themes-grid"></div>
+          </div>
+
+          <!-- Language Selector -->
+          <div class="sketch-card">
+            <div class="card-title">Language (Ethiopia &amp; World)</div>
+            <div class="lang-chips-grid" id="languages-grid"></div>
+          </div>
+
+          <!-- Online Cloud AI Keys -->
+          <div class="sketch-card">
+            <div class="card-head-row">
+              <span class="card-title">Online Cloud AI &amp; API Keys</span>
+              <span class="mini-pill pill-green" id="keystore-pill">Encrypted</span>
+            </div>
+            <div class="muted-small">Keys stay strictly inside Android Keystore / private storage. Never bundled or sent to third parties.</div>
+
+            <label class="field-label" for="gemini-model-input">Gemini Model ID</label>
+            <input type="text" id="gemini-model-input" class="sketch-input full" placeholder="gemini-2.5-flash" />
+            <label class="field-label" for="gemini-key-input">Google Gemini API Key</label>
+            <input type="password" id="gemini-key-input" class="sketch-input full" placeholder="AIza... (leave blank to keep saved)" />
+
+            <label class="field-label" for="openai-model-input">OpenAI Model ID</label>
+            <input type="text" id="openai-model-input" class="sketch-input full" placeholder="gpt-4o-mini" />
+            <label class="field-label" for="openai-key-input">OpenAI API Key</label>
+            <input type="password" id="openai-key-input" class="sketch-input full" placeholder="sk-... (leave blank to keep saved)" />
+
+            <div class="btn-row-2">
+              <button type="button" class="btn-crayon btn-green" id="btn-save-keys">Save Keys</button>
+              <button type="button" class="btn-crayon btn-red" id="btn-clear-keys">Clear Keys</button>
+            </div>
+          </div>
+
+          <!-- Connectivity & Mode -->
+          <div class="sketch-card">
+            <div class="card-title">Connectivity &amp; Storage</div>
+            <div class="info-kv">
+              <span>Network Status</span>
+              <strong id="settings-net-status">Offline</strong>
+            </div>
+            <div class="info-kv">
+              <span>Device RAM</span>
+              <strong id="settings-ram-status">—</strong>
+            </div>
+            <div class="info-kv">
+              <span>GGUF Hook Status</span>
+              <strong id="settings-gguf-status">Ready (Modular Adapter)</strong>
+            </div>
+            <div class="btn-row-2">
+              <button type="button" class="btn-crayon btn-blue" id="btn-settings-check-net">Check Internet</button>
+              <button type="button" class="btn-crayon btn-cream" id="btn-save-md-device">Save .md File</button>
+            </div>
+          </div>
+
+          <!-- About & Reset -->
+          <div class="sketch-card">
+            <div class="about-row">
+              <img src="icon.png" alt="EthioStudy Pro Icon" class="about-icon" />
+              <div>
+                <div class="card-title">EthioStudy Pro v1.6.0</div>
+                <div class="muted-small">Build 16 • <code>et.tanahike.ethiostudy</code></div>
+                <div class="muted-small">Author: Daniel Aschalew • Tanahike School, Ethiopia</div>
+              </div>
+            </div>
+            <button type="button" class="btn-crayon btn-gold btn-block" id="btn-open-website">
+              Visit etyostudyal.ai.studio
+            </button>
+            <button type="button" class="btn-crayon btn-red btn-block" id="btn-reset-db">
+              Reset Local Database
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM 4-TAB BAR -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-tab active" data-tab="sources">
+        <span class="nav-icon">📚</span>
+        <span class="nav-label">Sources</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="chat">
+        <span class="nav-icon">💬</span>
+        <span class="nav-label">Chat</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="studio">
+        <span class="nav-icon">🧮</span>
+        <span class="nav-label">Studio</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="settings">
+        <span class="nav-icon">⚙</span>
+        <span class="nav-label">Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: PAGE PROOF [p.X] -->
+  <div class="modal-backdrop hidden" id="modal-page-proof" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="proof-title">Page Proof</div>
+          <div class="muted-small" id="proof-subtitle">Exact indexed textbook text</div>
+        </div>
+        <button type="button" class="btn-crayon btn-cream btn-xs" data-close-modal="modal-page-proof">Close</button>
+      </div>
+      <div class="proof-nav">
+        <button type="button" class="btn-crayon btn-cream btn-xs" id="proof-prev">← Prev</button>
+        <span class="pill-badge pill-gold" id="proof-page-badge">p.1</span>
+        <button type="button" class="btn-crayon btn-cream btn-xs" id="proof-next">Next →</button>
+      </div>
+      <div class="modal-body proof-body" id="proof-content"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn-crayon btn-blue btn-xs" id="proof-copy">Copy Page</button>
+        <button type="button" class="btn-crayon btn-gold btn-xs" id="proof-pin">+ Pin Excerpt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SANDBOXED VISUAL HTML VIEWER -->
+  <div class="modal-backdrop hidden" id="modal-visual" role="dialog" aria-modal="true">
+    <div class="modal-card modal-full">
+      <div class="modal-head">
+        <div class="modal-title" id="visual-modal-title">Interactive Visual HTML</div>
+        <div class="btn-inline-group">
+          <button type="button" class="btn-crayon btn-gold btn-xs" id="visual-pin-btn">+ Pin</button>
+          <button type="button" class="btn-crayon btn-blue btn-xs" id="visual-copy-btn">Copy HTML</button>
+          <button type="button" class="btn-crayon btn-cream btn-xs" data-close-modal="modal-visual">Close</button>
+        </div>
+      </div>
+      <iframe id="visual-iframe" class="visual-iframe" sandbox="allow-scripts" title="Interactive Study Visual"></iframe>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK ACTIONS (+) MENU -->
+  <div class="modal-backdrop hidden" id="modal-quick-menu" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">Quick Study Actions</div>
+        <button type="button" class="btn-crayon btn-cream btn-xs" data-close-modal="modal-quick-menu">Close</button>
+      </div>
+      <div class="quick-grid">
+        <button type="button" class="btn-crayon btn-green" data-quick="upload">📄 Upload PDF / Note</button>
+        <button type="button" class="btn-crayon btn-gold" data-quick="quiz">📝 Build ESSLCE Quiz</button>
+        <button type="button" class="btn-crayon btn-blue" data-quick="guide">📘 Build Study Guide</button>
+        <button type="button" class="btn-crayon btn-purple" data-quick="visual">📊 Visual HTML Chart</button>
+        <button type="button" class="btn-crayon btn-cream" data-quick="calc">🧮 Scientific Calc</button>
+        <button type="button" class="btn-crayon btn-red" data-quick="youtube">▶ YouTube Search</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION DIALOG (Agentic Safety Gate) -->
+  <div class="modal-backdrop hidden" id="modal-confirm" role="dialog" aria-modal="true">
+    <div class="modal-card modal-confirm">
+      <div class="modal-title" id="confirm-title">Confirm Action</div>
+      <div class="modal-body" id="confirm-message"></div>
+      <div class="btn-row-2">
+        <button type="button" class="btn-crayon btn-cream" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn-crayon btn-blue" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/offline_engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

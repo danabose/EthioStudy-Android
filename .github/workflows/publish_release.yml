@@ -4,11 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Workflow run ID containing EthioStudy-Android-APK artifact"
+        description: "Workflow run ID containing EthioStudy-Pro APK artifact"
         required: true
         type: string
+      artifact_name:
+        description: "Artifact name (EthioStudy-Pro-release-apk or EthioStudy-Pro-debug-apk)"
+        required: true
+        default: "EthioStudy-Pro-debug-apk"
+        type: string
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.6.0)"
         required: true
         type: string
       title:
@@ -28,14 +33,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
         run: |
           mkdir -p out_apk
           gh run download "$RUN_ID" \
             -R "${{ github.repository }}" \
-            -n EthioStudy-Android-APK \
+            -n "$ARTIFACT_NAME" \
             -D out_apk
-          ls -lh out_apk/EthioStudy.apk
-          SHA=$(sha256sum out_apk/EthioStudy.apk | awk '{print $1}')
+          APK_FILE=$(ls out_apk/*.apk | head -n 1)
+          ls -lh "$APK_FILE"
+          SHA=$(sha256sum "$APK_FILE" | awk '{print $1}')
+          echo "APK_FILE=$APK_FILE" >> "$GITHUB_ENV"
           echo "APK_SHA256=$SHA" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release and upload APK
@@ -45,15 +53,17 @@ jobs:
           TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
         run: |
+          APK_NAME=$(basename "$APK_FILE")
           cat > release_notes.md <<EOF
-          Direct Android APK download built via GitHub Actions run ${RUN_ID}.
+          EthioStudy Pro Android APK built via GitHub Actions run ${RUN_ID}.
 
-          - **File:** \`EthioStudy.apk\`
+          - **File:** \`${APK_NAME}\`
+          - **Package:** \`et.tanahike.ethiostudy\`
+          - **Version:** \`1.6.0\` (versionCode \`16\`)
           - **SHA-256:** \`${APK_SHA256}\`
-          - **ABIs:** \`arm64-v8a\`, \`armeabi-v7a\`, \`x86\`, \`x86_64\`
           EOF
           sed -i 's/^          //' release_notes.md
-          gh release create "$TAG" out_apk/EthioStudy.apk \
+          gh release create "$TAG" "$APK_FILE" \
             -R "${{ github.repository }}" \
             --target main \
             --title "$TITLE" \
